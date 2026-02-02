@@ -1,0 +1,38 @@
+name: Build for DietPi
+on:
+    push:
+        branches: [master] # Runs every time you push to main
+    workflow_dispatch: # Allows you to trigger it manually from GitHub
+
+jobs:
+    build-linux:
+        runs-on: ubuntu-22.04 # We use Ubuntu to build the Debian package
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: lts/*
+                  cache: "npm"
+
+            - name: Install Rust
+              uses: dtolnay/rust-toolchain@stable
+
+            - name: Install Linux Dependencies
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+            - name: Install Frontend Deps
+              run: npm install
+
+            - name: Build Tauri App
+              # This only builds the .deb and skips the buggy AppImage bundling for CI
+              run: npm run tauri build -- --bundles deb
+
+            - name: Upload .deb Artifact
+              uses: actions/upload-artifact@v4
+              with:
+                  name: dietpi-installer
+                  path: src-tauri/target/release/bundle/deb/*.deb
